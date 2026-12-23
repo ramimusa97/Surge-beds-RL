@@ -97,8 +97,10 @@ def load(algorithm, path):
     path = Path(path)
     if algorithm == "Q":
         return TablePolicy(np.load(path.with_suffix(".npy")))
+    import torch
     from sb3_contrib import RecurrentPPO
     from stable_baselines3 import DQN, PPO
 
+    torch.set_num_threads(1)  # one thread per worker, or the workers slow each other down
     cls = {"DQN": DQN, "PPO": PPO, "RPPO": RecurrentPPO}[algorithm]
     return ModelPolicy(cls.load(path.with_suffix(".zip"), device="cpu"))
