@@ -1,6 +1,8 @@
-"""Random search over hyperparameters, scored on the validation season.
+"""Two rounds of hyperparameter search, scored on the validation season.
 
-Uses one extra week of report delay, the middle setting of the main experiment.
+Round 1 screens random configurations with short training. Round 2 retrains the best few at the
+full training length with new seeds, because short runs favour settings that learn fast and then
+become unstable. Both use one extra week of report delay, the middle setting of the main experiment.
 """
 import argparse
 import json
@@ -24,37 +26,60 @@ SPACE = {
 SPACE["RPPO"] = SPACE["PPO"]
 
 
+FINALISTS = {"DQN": 4, "PPO": 4, "RPPO": 3}
+
+
 def run(job):
     algorithm, trial, params, seed, steps = job
     config = Config(history=1 if algorithm == "RPPO" else 4, extra_delay_weeks=1)
     policy = agents.train(algorithm, load_traces("train"), config, steps, seed, {algorithm: params})
     cost = evaluate(policy, load_traces("validation"), config, repeats=2)["cost"].mean()
     print(algorithm, trial, seed, round(cost), params, flush=True)
-    return {"algorithm": algorithm, "trial": trial, "seed": seed, "cost": cost, **params}
+    return {"algorithm": algorithm, "trial": trial, "seed": seed, "cost": cost, "params": json.dumps(params)}
+
+
+def search(jobs, workers, name):
+    with ProcessPoolExecutor(workers) as pool:
+        runs = pd.DataFrame(pool.map(run, jobs))
+    runs.to_csv(RESULTS / f"tuning_{name}.csv", index=False)
+    return runs
+
+
+def round_one(args):
+    rng = np.random.default_rng(0)
+    jobs = []
+    for algorithm, space in SPACE.items():
+        trials = [agents.DEFAULTS[algorithm]]
+        trials += [{k: v[rng.integers(len(v))] for k, v in space.items()} for _ in range(args.trials - 1)]
+        jobs += [(algorithm, t, p, s, args.steps // 2) for t, p in enumerate(trials) for s in range(2)]
+    search(jobs, args.workers, "round1")
+
+
+def round_two(args):
+    runs = pd.read_csv(RESULTS / "tuning_round1.csv")
+    jobs = []
+    for algorithm, keep in FINALISTS.items():
+        ranked = runs[runs["algorithm"] == algorithm].groupby("params")["cost"].mean().sort_values()
+        finalists = [json.loads(p) for p in ranked.index[:keep]]
+        if algorithm != "DQN":
+            finalists += [{**p, "lr_decay": True} for p in finalists]
+        jobs += [(algorithm, t, p, s, args.steps) for t, p in enumerate(finalists) for s in (100, 101, 102)]
+    runs = search(jobs, args.workers, "round2")
+    best = {}
+    for algorithm, group in runs.groupby("algorithm"):
+        best[algorithm] = json.loads(group.groupby("params")["cost"].mean().idxmin())
+        print(algorithm, "best", best[algorithm])
+    (RESULTS / "best_params.json").write_text(json.dumps(best, indent=2) + "\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--round", type=int, choices=[1, 2])
     parser.add_argument("--trials", type=int, default=12)
-    parser.add_argument("--seeds", type=int, default=2)
-    parser.add_argument("--steps", type=int, default=100_000)
+    parser.add_argument("--steps", type=int, default=200_000)
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
-
-    rng = np.random.default_rng(0)
-    jobs = []
-    for algorithm, space in SPACE.items():
-        # Trial 0 is the library-style default, so tuning can only help.
-        trials = [agents.DEFAULTS[algorithm]]
-        trials += [{k: v[rng.integers(len(v))] for k, v in space.items()} for _ in range(args.trials - 1)]
-        jobs += [(algorithm, t, p, s, args.steps) for t, p in enumerate(trials) for s in range(args.seeds)]
-    with ProcessPoolExecutor(args.workers) as pool:
-        runs = pd.DataFrame(pool.map(run, jobs))
-
-    runs.to_csv(RESULTS / "tuning_runs.csv", index=False)
-    best = {}
-    for algorithm, group in runs.groupby("algorithm"):
-        means = group.groupby("trial")["cost"].mean()
-        best[algorithm] = next(j[2] for j in jobs if j[0] == algorithm and j[1] == means.idxmin())
-        print(algorithm, "best", best[algorithm], "cost", round(means.min()), "default", round(means[0]))
-    (RESULTS / "best_params.json").write_text(json.dumps(best, indent=2) + "\n")
+    if args.round != 2:
+        round_one(args)
+    if args.round != 1:
+        round_two(args)

@@ -35,6 +35,7 @@ class Config:
     base_beds: int = 60
     extra_delay_weeks: int = 0  # added on top of the four day publication lag
     history: int = 1  # number of past reports in the observation
+    show_week: bool = True  # whether the agent sees the week number
     stay_median: float = 4.65  # days, middle of the two medians in the README source
     stay_sigma: float = 0.9
     costs: Costs = Costs()
@@ -69,28 +70,47 @@ class SurgeBedEnv(gym.Env):
 
     metadata = {"render_modes": []}
 
-    def __init__(self, traces, config=Config(), augment=False):
+    def __init__(self, traces, config=Config(), augment="none"):
         self.traces = traces
         self.keys = sorted(traces)
         self.config = config
         self.augment = augment
         self.action_space = gym.spaces.Discrete(len(ACTIONS))
-        self.observation_space = gym.spaces.Box(0.0, np.inf, (2 * config.history + 2,), np.float32)
+        self.observation_space = gym.spaces.Box(0.0, np.inf, (2 * config.history + 1 + config.show_week,), np.float32)
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
         key = (options or {}).get("key") or self.keys[self.np_random.integers(len(self.keys))]
         weekly = self.traces[key]
-        if self.augment:  # new peak heights and dates, so the agent cannot learn the calendar
-            shift = self.np_random.integers(-4, 5)
-            weekly = weekly[np.clip(np.arange(len(weekly)) + shift, 0, len(weekly) - 1)]
-            weekly = weekly * self.np_random.uniform(0.6, 1.8)
+        if self.augment != "none":
+            weekly = self._vary(weekly)
         self.census, self.admitted = simulate_census(weekly, self.np_random, self.config)
         self.horizon = len(weekly) - 1  # the last decision still needs seven days of data
         self.week = 0
         self.surge = 0
         self.arriving = 0
         return self._observe(), {"key": key}
+
+    def _vary(self, weekly):
+        """Make a new season from real ones, so the agent cannot learn two calendars by heart.
+
+        "simple" moves the season by up to four weeks and rescales it. "waves" allows larger moves
+        and, half of the time, adds the season of another state as a second wave.
+        """
+        rng = self.np_random
+
+        def moved(trace, limit):
+            weeks = np.arange(len(trace)) + rng.integers(-limit, limit + 1)
+            return trace[np.clip(weeks, 0, len(trace) - 1)]
+
+        if self.augment == "simple":
+            weekly = moved(weekly, 4)
+        else:
+            weekly = moved(weekly, 6)
+            if rng.random() < 0.5:
+                other = self.traces[self.keys[rng.integers(len(self.keys))]]
+                weekly = 0.6 * weekly + rng.uniform(0.3, 1.0) * moved(other, 10)
+        return weekly * rng.uniform(0.6, 1.8)
 
     def decision_days(self, week):
         """The seven days governed by the decision taken in this week."""
@@ -104,7 +124,9 @@ class SurgeBedEnv(gym.Env):
 
     def _observe(self):
         admitted, census = self.reports(self.config.history)
-        parts = [admitted / SCALE, census / SCALE, [self.surge / SCALE, self.week / 25]]
+        parts = [admitted / SCALE, census / SCALE, [self.surge / SCALE]]
+        if self.config.show_week:
+            parts.append([self.week / 25])
         return np.concatenate(parts).astype(np.float32)
 
     def step(self, action):

@@ -52,7 +52,7 @@ class TablePolicy:
         return int(self.q[tabular.cell(env)].argmax())
 
 
-def train(algorithm, traces, config, steps, seed, params=None, augment=True):
+def train(algorithm, traces, config, steps, seed, params=None, augment="simple", callback=None):
     """Train one agent and return it as a policy."""
     if algorithm == "Q":
         return TablePolicy(tabular.train(SurgeBedEnv(traces, config, augment), steps // 25, seed))
@@ -65,6 +65,9 @@ def train(algorithm, traces, config, steps, seed, params=None, augment=True):
     torch.set_num_threads(1)
     p = dict((params or DEFAULTS)[algorithm])
     width = p.pop("width")
+    if p.pop("lr_decay", False):  # shrink the learning rate linearly to zero
+        first = p["learning_rate"]
+        p["learning_rate"] = lambda remaining: first * remaining
     n_envs = 4 if algorithm == "DQN" else 10
     env = make_vec_env(lambda: SurgeBedEnv(traces, config, augment), n_envs=n_envs, seed=seed)
     shared = dict(seed=seed, device="cpu", policy_kwargs={"net_arch": [width, width]}, **p)
@@ -77,7 +80,7 @@ def train(algorithm, traces, config, steps, seed, params=None, augment=True):
     else:
         shared["policy_kwargs"]["lstm_hidden_size"] = 64
         model = RecurrentPPO("MlpLstmPolicy", env, n_steps=200, batch_size=500, n_epochs=10, **shared)
-    model.learn(steps)
+    model.learn(steps, callback=callback)
     return ModelPolicy(model)
 
 

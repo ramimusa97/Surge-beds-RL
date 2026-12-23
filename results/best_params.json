@@ -1,0 +1,23 @@
+{
+  "DQN": {
+    "learning_rate": 0.0005,
+    "width": 64,
+    "gamma": 0.99,
+    "exploration_fraction": 0.4,
+    "target_update_interval": 1000
+  },
+  "PPO": {
+    "learning_rate": 0.001,
+    "width": 64,
+    "gamma": 0.95,
+    "ent_coef": 0.0,
+    "gae_lambda": 0.95
+  },
+  "RPPO": {
+    "learning_rate": 0.003,
+    "width": 128,
+    "gamma": 0.95,
+    "ent_coef": 0.005,
+    "gae_lambda": 0.9
+  }
+}

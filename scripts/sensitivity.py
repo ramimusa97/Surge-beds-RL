@@ -21,7 +21,7 @@ SCENARIOS = {
     "90 base beds": {"base_beds": 90},
     "Median stay 3.5 days": {"stay_median": 3.5},
     "Median stay 6 days": {"stay_median": 6.0},
-    "No training augmentation": {},
+    "No training variation": {},
 }
 
 
@@ -32,7 +32,7 @@ def run(job):
     train, held_out = load_traces("train"), load_traces("validation")
     if algorithm:
         policy = agents.train(algorithm, train, config, steps, seed, best_params(),
-                              augment=scenario != "No training augmentation")
+                              augment="none" if scenario == "No training variation" else "simple")
     else:
         policy = GRIDS[agent][0](*tuned_rules(train, config, (agent,))[agent])
     runs = evaluate(policy, held_out, config)
