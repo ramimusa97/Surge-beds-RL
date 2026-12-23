@@ -29,7 +29,7 @@ def run(job):
 
 
 if __name__ == "__main__":
-    names = ("PPO, 1 report", "PPO, 4 reports", "DQN, 1 report", "DQN, 4 reports")
+    names = ("PPO, 1 report", "PPO, 4 reports", "Recurrent PPO", "DQN, 1 report", "DQN, 4 reports")
     with ProcessPoolExecutor(4) as pool:
         table = pd.DataFrame(pool.map(run, [(n, w, d) for n in names for w in WINTERS for d in (0, 1, 2)]))
     table["saving_pct"] = 100 * (1 - table["averaged"] / table["single_mean"])

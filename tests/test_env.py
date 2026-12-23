@@ -67,7 +67,7 @@ def test_older_winters_are_complete_and_on_the_same_scale():
 
 
 def test_averaging_one_agent_changes_nothing():
-    for algorithm in ("PPO", "DQN"):
+    for algorithm in ("PPO", "DQN", "RPPO"):
         one = agents.train(algorithm, SMALL, Config(), 3_000, seed=0)
         same = agents.AveragedPolicy([one, one])
         costs = [evaluate(p, SMALL, Config(), repeats=1)["cost"].tolist() for p in (one, same)]

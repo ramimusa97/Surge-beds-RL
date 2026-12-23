@@ -56,23 +56,38 @@ class AveragedPolicy:
     """Combine agents trained with different seeds.
 
     PPO agents are averaged by their action probabilities, DQN agents by their action values.
+    Recurrent agents each keep their own memory.
     """
 
     def __init__(self, members):
         self.models = [m.model for m in members]
+        self.reset()
 
     def reset(self):
-        pass
+        self.memory, self.start = [None] * len(self.models), True
+
+    def _scores(self, i, batch):
+        import torch
+
+        model = self.models[i]
+        if hasattr(model, "q_net"):
+            return model.q_net(batch)[0]
+        if not hasattr(model.policy, "lstm_actor"):
+            return model.policy.get_distribution(batch).distribution.probs[0]
+        if self.memory[i] is None:
+            shape = (model.policy.lstm_actor.num_layers, 1, model.policy.lstm_actor.hidden_size)
+            self.memory[i] = (torch.zeros(shape), torch.zeros(shape))
+        starts = torch.tensor([float(self.start)])
+        distribution, self.memory[i] = model.policy.get_distribution(batch, self.memory[i], starts)
+        return distribution.distribution.probs[0]
 
     def __call__(self, env, obs):
         import torch
 
         with torch.no_grad():
             batch = torch.as_tensor(obs[None])
-            if hasattr(self.models[0], "q_net"):
-                total = sum(m.q_net(batch)[0] for m in self.models)
-            else:
-                total = sum(m.policy.get_distribution(batch).distribution.probs[0] for m in self.models)
+            total = sum(self._scores(i, batch) for i in range(len(self.models)))
+        self.start = False
         return int(total.argmax())
 
 
