@@ -12,12 +12,15 @@ from surge_rl.env import ACTIONS, Config, SurgeBedEnv
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib import font_manager  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
 BLUE, ORANGE, AQUA, GREY = "#257de0", "#f47230", "#00b894", "#666666"
 INK, GRID = "#191919", "#e3e3e3"
+installed = {font.name for font in font_manager.fontManager.ttflist}
+FONT = next(f for f in ("Arial", "Liberation Sans", "DejaVu Sans") if f in installed)
 plt.rcParams.update({
-    "font.family": ["Arial", "Liberation Sans", "DejaVu Sans"], "font.size": 10, "text.color": INK,
+    "font.family": FONT, "font.size": 10, "text.color": INK,
     "axes.edgecolor": GRID, "axes.labelcolor": GREY, "xtick.color": GREY, "ytick.color": GREY,
     "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "axes.grid.axis": "y",
     "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True, "xtick.major.size": 0, "ytick.major.size": 0,
