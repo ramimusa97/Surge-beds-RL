@@ -122,29 +122,29 @@ def main_agent(delay):
     return agents.load("PPO", MODELS / f"PPO_1_report_delay{delay}_seed0")
 
 
-def example():
+def example(title="PPO, 1 report", agent=main_agent, history=1, name="example"):
     """The state whose peak is the median one, so the example is not hand picked."""
     traces = load_traces("validation")
     peaks = sorted(traces, key=lambda k: traces[k].max())
     key = peaks[len(peaks) // 2]
     rule = policies.trend(*tuned_rules(load_traces("train"), Config(extra_delay_weeks=2), ("Trend rule",))["Trend rule"])
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.9), sharey=True, layout="constrained")
-    for ax, title, policy in [(axes[0], "Trend rule", rule), (axes[1], "PPO, 1 report", main_agent(2))]:
-        patients, beds = rollout(policy, traces, Config(extra_delay_weeks=2), key, 0)
+    for ax, panel, policy in [(axes[0], "Trend rule", rule), (axes[1], title, agent(2))]:
+        patients, beds = rollout(policy, traces, Config(history=history, extra_delay_weeks=2), key, 0)
         ax.fill_between(range(25), 0, patients, color=GREY, alpha=0.25, linewidth=0, label="Patients")
         ax.step(range(25), beds, where="mid", color=BLUE, linewidth=2, label="Staffed beds")
-        ax.set_title(title)
+        ax.set_title(panel)
         ax.set_xlabel("Week of the season")
     axes[0].set_ylabel(f"{key[0]}, per million people")
     axes[0].set_ylim(0)
     axes[1].legend(fontsize=9)
-    save("example")
+    save(name)
 
 
-def behaviour():
+def behaviour(agent=main_agent, history=1, name="behaviour"):
     """Average bed change the agent chooses, by what the last report shows."""
-    config = Config(extra_delay_weeks=1)
-    env, policy = SurgeBedEnv(load_traces("validation"), config), main_agent(1)
+    config = Config(history=history, extra_delay_weeks=1)
+    env, policy = SurgeBedEnv(load_traces("validation"), config), agent(1)
     rows = []
     for i, key in enumerate(env.keys):
         obs, _ = env.reset(seed=i, options={"key": key})
@@ -173,7 +173,7 @@ def behaviour():
     ax.set_xlabel("Open beds minus last reported patients")
     ax.set_ylabel("Weekly admissions minus\npatients in last report")
     ax.grid(False)
-    save("behaviour")
+    save(name)
 
 
 def sensitivity():
