@@ -115,7 +115,8 @@ def rollout(policy, traces, config, key, seed):
 
 
 def main_agent(delay):
-    return agents.load("PPO", MODELS / f"PPO_4_reports_delay{delay}_seed0")
+    """PPO with one report: the agent with the lowest average validation cost over the three delays."""
+    return agents.load("PPO", MODELS / f"PPO_1_report_delay{delay}_seed0")
 
 
 def example():
@@ -125,8 +126,8 @@ def example():
     key = peaks[len(peaks) // 2]
     rule = policies.trend(*tuned_rules(load_traces("train"), Config(extra_delay_weeks=2), ("Trend rule",))["Trend rule"])
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.9), sharey=True, layout="constrained")
-    for ax, title, policy, history in [(axes[0], "Trend rule", rule, 1), (axes[1], "PPO, 4 reports", main_agent(2), 4)]:
-        patients, beds = rollout(policy, traces, Config(history=history, extra_delay_weeks=2), key, 0)
+    for ax, title, policy in [(axes[0], "Trend rule", rule), (axes[1], "PPO, 1 report", main_agent(2))]:
+        patients, beds = rollout(policy, traces, Config(extra_delay_weeks=2), key, 0)
         ax.fill_between(range(25), 0, patients, color=GREY, alpha=0.25, linewidth=0, label="Patients")
         ax.step(range(25), beds, where="mid", color=BLUE, linewidth=2, label="Staffed beds")
         ax.set_title(title)
@@ -138,24 +139,25 @@ def example():
 
 
 def behaviour():
-    """Average bed change the agent chooses, by what the reports show."""
-    config = Config(history=4, extra_delay_weeks=1)
+    """Average bed change the agent chooses, by what the last report shows."""
+    config = Config(extra_delay_weeks=1)
     env, policy = SurgeBedEnv(load_traces("validation"), config), main_agent(1)
     rows = []
     for i, key in enumerate(env.keys):
         obs, _ = env.reset(seed=i, options={"key": key})
         done = False
         while not done:
-            admitted, census = env.reports(2)
+            admitted, census = env.reports(1)
             action = policy(env, obs)
-            rows.append((config.base_beds + env.surge - census[0], admitted[0] - admitted[1], ACTIONS[action]))
+            landing = np.clip(env.surge + ACTIONS[action], 0, 480) - env.surge
+            rows.append((config.base_beds + env.surge - census[0], admitted[0] - census[0], landing))
             obs, _, done, _, _ = env.step(action)
-    data = pd.DataFrame(rows, columns=["spare", "change", "action"])
+    data = pd.DataFrame(rows, columns=["spare", "wave", "action"])
     spare = pd.cut(data["spare"], [-np.inf, -30, 0, 30, 60, 90, np.inf],
                    labels=["below -30", "-30 to 0", "0 to 30", "30 to 60", "60 to 90", "above 90"])
-    change = pd.cut(data["change"], [-np.inf, -30, -10, 10, 30, np.inf],
-                    labels=["down over 30", "down 10 to 30", "flat", "up 10 to 30", "up over 30"])
-    grouped = data["action"].groupby([change, spare], observed=False)
+    wave = pd.cut(data["wave"], [-np.inf, -30, -10, 10, 30, np.inf],
+                  labels=["below -30", "-30 to -10", "-10 to 10", "10 to 30", "above 30"])
+    grouped = data["action"].groupby([wave, spare], observed=False)
     mean, count = grouped.mean().unstack(), grouped.count().unstack()
     mean = mean.where(count >= 5).iloc[::-1]
     cmap = LinearSegmentedColormap.from_list("d", [ORANGE, "#f0f0f0", BLUE])
@@ -166,7 +168,7 @@ def behaviour():
     ax.set_xticks(range(mean.shape[1]), mean.columns, fontsize=9)
     ax.set_yticks(range(mean.shape[0]), mean.index, fontsize=9)
     ax.set_xlabel("Open beds minus last reported patients")
-    ax.set_ylabel("Change in weekly admissions")
+    ax.set_ylabel("Weekly admissions minus\npatients in last report")
     ax.grid(False)
     save("behaviour")
 
@@ -174,7 +176,7 @@ def behaviour():
 def sensitivity():
     runs = pd.read_csv(RESULTS / "sensitivity_runs.csv")
     cost = runs.groupby(["scenario", "policy"])["cost"].mean().unstack()
-    saving = (100 * (1 - cost["PPO, 4 reports"] / cost["Trend rule"])).loc[runs["scenario"].unique()[::-1]]
+    saving = (100 * (1 - cost["PPO, 1 report"] / cost["Trend rule"])).loc[runs["scenario"].unique()[::-1]]
     fig, ax = plt.subplots(figsize=(6.4, 3), layout="constrained")
     ax.barh(saving.index, saving, height=0.6, color=BLUE)
     for i, value in enumerate(saving):
@@ -183,7 +185,7 @@ def sensitivity():
     ax.grid(False)
     ax.set_xticks([])
     ax.tick_params(axis="y", labelcolor=INK)
-    ax.set_xlabel("Cost saved by PPO with 4 reports, compared with the trend rule")
+    ax.set_xlabel("Cost saved by PPO with 1 report, compared with the trend rule")
     save("sensitivity")
 
 

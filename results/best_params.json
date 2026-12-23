@@ -1,9 +1,9 @@
 {
   "DQN": {
-    "learning_rate": 0.0005,
-    "width": 64,
+    "learning_rate": 0.0003,
+    "width": 128,
     "gamma": 0.99,
-    "exploration_fraction": 0.4,
+    "exploration_fraction": 0.2,
     "target_update_interval": 1000
   },
   "PPO": {
@@ -11,13 +11,14 @@
     "width": 64,
     "gamma": 0.95,
     "ent_coef": 0.0,
-    "gae_lambda": 0.95
+    "gae_lambda": 0.95,
+    "lr_decay": true
   },
   "RPPO": {
     "learning_rate": 0.003,
     "width": 128,
-    "gamma": 0.95,
-    "ent_coef": 0.005,
-    "gae_lambda": 0.9
+    "gamma": 0.9,
+    "ent_coef": 0.02,
+    "gae_lambda": 0.8
   }
 }

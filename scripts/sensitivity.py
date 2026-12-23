@@ -43,7 +43,7 @@ def run(job):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--agent", default="PPO, 4 reports")
+    parser.add_argument("--agent", default="PPO, 1 report")
     parser.add_argument("--steps", type=int, default=200_000)
     parser.add_argument("--seeds", type=int, default=3)
     parser.add_argument("--workers", type=int, default=4)

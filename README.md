@@ -14,11 +14,21 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
 python -m pytest -q
+python scripts/design_checks.py
 python scripts/tune.py
 python scripts/compare.py --split validation
+python scripts/significance.py --split validation
+python scripts/learning_curves.py
 python scripts/sensitivity.py
+python scripts/figures.py --split validation
+
 python scripts/compare.py --split test
+python scripts/significance.py --split test
+python scripts/figures.py --split test
 ```
+
+The full set takes about three hours on four processor cores. No GPU is needed. Small differences
+from the saved tables are normal on another computer.
 
 Every script writes its tables to `results/`. Trained models go to `models/`.
 
@@ -33,10 +43,20 @@ Every script writes its tables to `results/`. Trained models go to `models/`.
 | `surge_rl/tabular.py` | Tabular Q-learning |
 | `surge_rl/evaluate.py` | Scores every policy on the same seasons and random draws |
 | `surge_rl/agents.py` | DQN, PPO and recurrent PPO: train, save, load |
-| `scripts/tune.py` | Random search on the validation season |
+| `scripts/design_checks.py` | Week number and training variation checks |
+| `scripts/tune.py` | Two rounds of hyperparameter search on the validation season |
 | `scripts/compare.py` | Main experiment, and the final test |
+| `scripts/significance.py` | Paired differences with confidence intervals |
+| `scripts/learning_curves.py` | Validation cost during training |
 | `scripts/sensitivity.py` | Repeats the main result under other assumptions |
+| `scripts/figures.py` | Draws the figures in the report |
 | `data/README.md` | Data sources and known problems |
+
+## Main result
+
+The agent chosen before the final test is PPO with one report, because it has the lowest average
+validation cost over the three delays. See `results/validation_significance.csv` and
+`results/test_significance.csv`.
 
 ## Rules of the experiment
 

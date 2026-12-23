@@ -1,0 +1,10 @@
+delay,rule,settings
+0,Fixed beds,90
+0,Reactive rule,1.2
+0,Trend rule,1.3 0.5
+1,Fixed beds,90
+1,Reactive rule,1.3
+1,Trend rule,1.3 1.0
+2,Fixed beds,90
+2,Reactive rule,1.4
+2,Trend rule,1.4 1.5
