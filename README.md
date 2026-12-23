@@ -32,6 +32,8 @@ from the saved tables are normal on another computer.
 
 Every script writes its tables to `results/`. Trained models go to `models/`.
 
+The written report is in `report/`.
+
 ## Layout
 
 | Path | Contents |
