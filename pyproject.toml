@@ -1,0 +1,10 @@
+[project]
+name = "surge-rl"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["surge_rl"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
