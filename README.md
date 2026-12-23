@@ -14,10 +14,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
 python -m pytest -q
-python scripts/run_experiments.py --steps 150000 --seeds 3
+python scripts/tune.py
+python scripts/compare.py --split validation
+python scripts/sensitivity.py
+python scripts/compare.py --split test
 ```
 
-The last command writes `results/validation_runs.csv` and `results/validation_summary.csv`.
+Every script writes its tables to `results/`. Trained models go to `models/`.
 
 ## Layout
 
@@ -29,7 +32,10 @@ The last command writes `results/validation_runs.csv` and `results/validation_su
 | `surge_rl/oracle.py` | Perfect foresight bound by dynamic programming |
 | `surge_rl/tabular.py` | Tabular Q-learning |
 | `surge_rl/evaluate.py` | Scores every policy on the same seasons and random draws |
-| `scripts/run_experiments.py` | Tunes the rules, trains the agents, writes the tables |
+| `surge_rl/agents.py` | DQN, PPO and recurrent PPO: train, save, load |
+| `scripts/tune.py` | Random search on the validation season |
+| `scripts/compare.py` | Main experiment, and the final test |
+| `scripts/sensitivity.py` | Repeats the main result under other assumptions |
 | `data/README.md` | Data sources and known problems |
 
 ## Rules of the experiment

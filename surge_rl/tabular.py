@@ -32,6 +32,3 @@ def train(env, episodes, seed, gamma=0.99, eps_end=0.05):
             state = after
     return q
 
-
-def greedy(q):
-    return lambda env, obs: int(q[cell(env)].argmax())

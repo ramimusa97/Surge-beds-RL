@@ -6,7 +6,7 @@ from .env import SurgeBedEnv
 from .oracle import oracle_cost
 
 
-def evaluate(policy, traces, config, repeats=5, reset_policy=None):
+def evaluate(policy, traces, config, repeats=5):
     """Return one row per season and repeat. `policy=None` scores the perfect foresight bound."""
     env = SurgeBedEnv(traces, config)
     rows = []
@@ -17,8 +17,8 @@ def evaluate(policy, traces, config, repeats=5, reset_policy=None):
             if policy is None:
                 row.update(cost=oracle_cost(env), uncovered=np.nan, bed_days=np.nan)
             else:
-                if reset_policy:
-                    reset_policy()
+                if hasattr(policy, "reset"):  # clears the memory of recurrent agents
+                    policy.reset()
                 done = False
                 while not done:
                     obs, _, done, _, info = env.step(policy(env, obs))
