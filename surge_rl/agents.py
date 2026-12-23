@@ -52,6 +52,30 @@ class TablePolicy:
         return int(self.q[tabular.cell(env)].argmax())
 
 
+class AveragedPolicy:
+    """Combine agents trained with different seeds.
+
+    PPO agents are averaged by their action probabilities, DQN agents by their action values.
+    """
+
+    def __init__(self, members):
+        self.models = [m.model for m in members]
+
+    def reset(self):
+        pass
+
+    def __call__(self, env, obs):
+        import torch
+
+        with torch.no_grad():
+            batch = torch.as_tensor(obs[None])
+            if hasattr(self.models[0], "q_net"):
+                total = sum(m.q_net(batch)[0] for m in self.models)
+            else:
+                total = sum(m.policy.get_distribution(batch).distribution.probs[0] for m in self.models)
+        return int(total.argmax())
+
+
 def train(algorithm, traces, config, steps, seed, params=None, augment="simple", callback=None):
     """Train one agent and return it as a policy."""
     if algorithm == "Q":

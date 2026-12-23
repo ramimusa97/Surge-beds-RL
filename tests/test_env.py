@@ -1,8 +1,8 @@
 import numpy as np
 from gymnasium.utils.env_checker import check_env
 
-from surge_rl import policies
-from surge_rl.data import load_traces
+from surge_rl import agents, policies
+from surge_rl.data import load_older, load_traces
 from surge_rl.env import ACTIONS, Config, SurgeBedEnv, simulate_census
 from surge_rl.evaluate import evaluate
 
@@ -55,3 +55,20 @@ def test_perfect_foresight_is_a_lower_bound():
     for policy in (policies.fixed(0), policies.reactive(1.1), policies.trend(1.1, 1.0)):
         cost = evaluate(policy, SMALL, Config(), repeats=2)["cost"].to_numpy()
         assert (bound <= cost + 1e-6).all()
+
+
+def test_older_winters_are_complete_and_on_the_same_scale():
+    older = load_older()
+    assert len(older) == 14 * 10 + 52 * 2
+    assert not set(older) & (set(TRACES) | set(load_traces("validation")) | set(load_traces("test")))
+    peak = np.median([t.max() for t in TRACES.values()])
+    assert all(abs(np.median([t.max() for k, t in older.items() if k[0].startswith(s)]) - peak) < 1e-6
+               for s in ("flu", "covid"))
+
+
+def test_averaging_one_agent_changes_nothing():
+    for algorithm in ("PPO", "DQN"):
+        one = agents.train(algorithm, SMALL, Config(), 3_000, seed=0)
+        same = agents.AveragedPolicy([one, one])
+        costs = [evaluate(p, SMALL, Config(), repeats=1)["cost"].tolist() for p in (one, same)]
+        assert costs[0] == costs[1]
