@@ -12,4 +12,4 @@ The first two are built from the CDC National Healthcare Safety Network hospital
 Hospitals had to report from 2024-11-01; counts between May and October 2024 look incomplete.
 Every season used here runs from November to April, so it does not touch that gap.
 The files hold counts as they stand today, after later revisions. A live planner would have seen
-slightly different first releases. State this as a limitation in the report.
+slightly different first releases.
